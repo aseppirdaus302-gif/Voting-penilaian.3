@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sistem Penilaian PMR</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+<style>
+    body {
+        font-family: 'Inter', sans-serif;
+        background: #f5f7fa;
+        padding: 25px;
+        color: #333;
+    }
+
+    .container {
+        max-width: 900px;
+        margin: auto;
+        background: #fff;
+        padding: 25px;
+        border-radius: 14px;
+        box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+    }
+
+    h1 {
+        text-align: center;
+        margin-bottom: 25px;
+        font-weight: 700;
+        font-size: 24px;
+    }
+
+    label {
+        font-weight: 600;
+        font-size: 14px;
+    }
+
+    input {
+        width: 100%;
+        padding: 10px;
+        margin: 8px 0 15px 0;
+        border-radius: 8px;
+        border: 1px solid #cfcfcf;
+        font-size: 14px;
+    }
+
+    button {
+        width: 100%;
+        padding: 12px;
+        background: #4b7bec;
+        border: none;
+        color: white;
+        font-size: 15px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-weight: 600;
+        margin-top: 8px;
+    }
+
+    button:hover { background: #3867d6; }
+
+    .btn-red {
+        background: #eb3b5a;
+    }
+    .btn-red:hover {
+        background: #c23616;
+    }
+
+    .btn-green {
+        background: #20bf6b;
+    }
+    .btn-green:hover {
+        background: #0fb96c;
+    }
+
+    .section-title {
+        margin-top: 30px;
+        font-size: 18px;
+        font-weight: 700;
+        border-left: 5px solid #4b7bec;
+        padding-left: 10px;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 15px;
+        overflow-x: auto;
+    }
+
+    th, td {
+        padding: 10px;
+        border-bottom: 1px solid #ddd;
+        font-size: 14px;
+        text-align: left;
+    }
+
+    th {
+        background: #e9efff;
+        font-weight: 700;
+    }
+
+    /* RESPONSIVE HP */
+    @media (max-width: 600px) {
+        body { padding: 15px; }
+
+        .container {
+            padding: 18px;
+            border-radius: 12px;
+        }
+
+        input, button {
+            font-size: 13px;
+            padding: 9px;
+        }
+
+        table, thead, tbody, th, td, tr {
+            display: block;
+            width: 100%;
+        }
+
+        thead { display: none; }
+
+        tr {
+            background: #fff;
+            margin-bottom: 10px;
+            padding: 12px;
+            border-radius: 10px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.07);
+        }
+
+        td {
+            border: none;
+            padding: 6px 0;
+        }
+
+        td::before {
+            content: attr(data-label) ": ";
+            font-weight: 700;
+            color: #4b7bec;
+        }
+    }
+
+    #gambarAreaTitle {
+        margin-top: 20px;
+        font-weight: 700;
+        font-size: 16px;
+        color: #3867d6;
+    }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Sistem Penilaian Kelompok PMR</h1>
+
+    <h2 class="section-title">Input Penilaian</h2>
+
+    <label>Nama Kelompok</label>
+    <input type="text" id="kelompok" placeholder="Contoh: Regu Mawar">
+
+    <label>Disiplin</label>
+    <input type="number" id="n1" min="0" max="100" placeholder="0 - 100">
+
+    <label>Kerja Sama</label>
+    <input type="number" id="n2" min="0" max="100" placeholder="0 - 100">
+
+    <label>Keterampilan P3K</label>
+    <input type="number" id="n3" min="0" max="100" placeholder="0 - 100">
+
+    <button onclick="submitNilai()">Simpan Penilaian</button>
+
+    <h2 class="section-title">Data Penilaian</h2>
+
+    <button onclick="tampilkanData()">Tampilkan Semua Penilaian</button>
+    <button class="btn-green" onclick="downloadGambar()">Download Gambar</button>
+    <button class="btn-red" onclick="resetData()">Reset Semua Data</button>
+
+    <div id="output"></div>
+
+    <!-- AREA KHUSUS UNTUK GAMBAR -->
+    <div id="gambarAreaTitle">Area Gambar</div>
+    <div id="gambarArea" style="margin-top:10px;"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<script>
+const firebaseConfig = {
+  apiKey: "API_KEY",
+  authDomain: "PROJECT_ID.firebaseapp.com",
+  databaseURL: "https://PROJECT_ID-default-rtdb.firebaseio.com",
+  projectId: "PROJECT_ID",
+  storageBucket: "PROJECT_ID.appspot.com",
+  messagingSenderId: "SENDER_ID",
+  appId: "APP_ID"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// 3. Submit nilai ke Firebase
+function submitNilai() {
+  const kelompok = document.getElementById('kelompok').value.trim();
+  const n1 = Number(document.getElementById('n1').value);
+  const n2 = Number(document.getElementById('n2').value);
+  const n3 = Number(document.getElementById('n3').value);
+  if(!kelompok || isNaN(n1) || isNaN(n2) || isNaN(n3)){
+      alert('Harap isi semua data.');
+      return;
+  }
+  const total = (n1 + n2 + n3)/3;
+  db.ref('penilaianPMR').push({kelompok, n1, n2, n3, total});
+  alert('Penilaian berhasil disimpan!');
+}
+
+// 4. Ambil semua data dari Firebase
+function tampilkanData() {
+  db.ref('penilaianPMR').once('value', snapshot => {
+      const dataObj = snapshot.val();
+      const dataArray = dataObj ? Object.values(dataObj) : [];
+      // Lanjut seperti kode sebelumnya untuk sort, tampilkan tabel, dll
+  });
+}
+
+let data = JSON.parse(localStorage.getItem('penilaianPMR') || '[]');
+
+function submitNilai() {
+    const kelompok = document.getElementById('kelompok').value.trim();
+    const n1 = Number(document.getElementById('n1').value);
+    const n2 = Number(document.getElementById('n2').value);
+    const n3 = Number(document.getElementById('n3').value);
+
+    if (!kelompok || isNaN(n1) || isNaN(n2) || isNaN(n3)) {
+        alert('Harap isi semua data.');
+        return;
+    }
+
+    const total = (n1 + n2 + n3) / 3;
+
+    data.push({ kelompok, n1, n2, n3, total });
+    localStorage.setItem('penilaianPMR', JSON.stringify(data));
+
+    alert('Penilaian berhasil disimpan!');
+
+    document.getElementById('kelompok').value = '';
+    document.getElementById('n1').value = '';
+    document.getElementById('n2').value = '';
+    document.getElementById('n3').value = '';
+}
+
+function tampilkanData() {
+    if (data.length === 0) {
+        document.getElementById('output').innerHTML = "<p>Belum ada data.</p>";
+        document.getElementById('gambarArea').innerHTML = "";
+        return;
+    }
+
+    // Sort data untuk ranking
+    const dataSorted = [...data].sort((a,b) => b.total - a.total);
+
+    // Tabel pertama dengan ranking
+    let html = `
+        <table>
+            <tr>
+                <th>Rank</th>
+                <th>Kelompok</th>
+                <th>Disiplin</th>
+                <th>Kerja Sama</th>
+                <th>Keterampilan P3K</th>
+                <th>Rata-rata</th>
+            </tr>
+    `;
+
+    dataSorted.forEach((d, index) => {
+        html += `
+            <tr>
+                <td data-label="Rank">${index + 1}</td>
+                <td data-label="Kelompok">${d.kelompok}</td>
+                <td data-label="Disiplin">${d.n1}</td>
+                <td data-label="Kerja Sama">${d.n2}</td>
+                <td data-label="Keterampilan P3K">${d.n3}</td>
+                <td data-label="Rata-rata">${d.total.toFixed(1)}</td>
+            </tr>
+        `;
+    });
+
+    html += "</table>";
+
+    document.getElementById('output').innerHTML = html;
+
+    // Tabel kedua untuk area gambar
+    document.getElementById('gambarArea').innerHTML = html;
+}
+
+function resetData() {
+    if (confirm("Yakin ingin menghapus semua data?")) {
+        localStorage.removeItem('penilaianPMR');
+        data = [];
+        document.getElementById('output').innerHTML = "";
+        document.getElementById('gambarArea').innerHTML = "";
+        alert("Semua data dihapus.");
+    }
+}
+
+function downloadGambar() {
+    const capture = document.getElementById("gambarArea");
+
+    html2canvas(capture, { scale: 2 }).then(canvas => {
+        const a = document.createElement("a");
+        a.href = canvas.toDataURL("image/png");
+        a.download = "penilaian_pmr.png";
+        a.click();
+    });
+}
+</script>
+
+</body>
+</html>
